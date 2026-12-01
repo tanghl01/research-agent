@@ -1,16 +1,5 @@
-import { listUserScopeSelectionCatalog } from "@operator/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { groupScopes, type ScopeCatalog, type ScopeItem } from "../lib/scopes";
-
-const scopeCatalog = listUserScopeSelectionCatalog() as ScopeCatalog;
-const scopeGroups = groupScopes(scopeCatalog);
-const officeGroupScopes = scopeGroups.find((group) => group.id === "office")?.items ?? [];
-const educationGroupScopes = scopeGroups.find((group) => group.id === "education")?.items ?? [];
-const researchGroupScopes = scopeGroups.find((group) => group.id === "research")?.items ?? [];
-const designGroupScopes = scopeGroups.find((group) => group.id === "design")?.items ?? [];
-const enabledScopeEntries = scopeGroups
-  .flatMap((group) => group.items.map((item) => ({ group, item })))
-  .filter(({ item }) => isEnabledScope(item));
 
 test("submits a prompt through the frontend composer and renders a response", async ({ page }) => {
   await page.route("**/api/operator/chat?**", (route) =>
@@ -570,6 +559,14 @@ test("agent status chips are arranged left to right and capped at three rows", a
 });
 
 test("homepage default agent and every enabled scope tag can respond through the composer", async ({ page }) => {
+  const scopeResponse = await page.request.get("/api/operator/scopes");
+  expect(scopeResponse.ok()).toBe(true);
+  const { catalog } = (await scopeResponse.json()) as { catalog: ScopeCatalog };
+  const scopeGroups = groupScopes(catalog);
+  const groupSize = (id: string) => scopeGroups.find((group) => group.id === id)?.items.length ?? 0;
+  const enabledScopeEntries = scopeGroups
+    .flatMap((group) => group.items.map((item) => ({ group, item })))
+    .filter(({ item }) => isEnabledScope(item));
   const chatUrls: string[] = [];
   await page.route("**/api/operator/tasks", (route) =>
     route.fulfill({
@@ -581,15 +578,6 @@ test("homepage default agent and every enabled scope tag can respond through the
     route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({ messages: [] })
-    })
-  );
-  await page.route("**/api/operator/scopes", (route) =>
-    route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        version: "1.0",
-        catalog: scopeCatalog
-      })
     })
   );
   await page.route("**/api/operator/chat?**", async (route) => {
@@ -619,22 +607,22 @@ test("homepage default agent and every enabled scope tag can respond through the
   await page.goto("/");
   await expect(page.getByPlaceholder("输入任务需求")).toBeVisible();
   await expect(page.locator(".workspace-composer .group-tab")).toHaveText(["办公", "教育", "科研", "设计", "工业"]);
-  await expect(page.locator(".workspace-composer .scope-tag")).toHaveCount(officeGroupScopes.length);
+  await expect(page.locator(".workspace-composer .scope-tag")).toHaveCount(groupSize("office"));
   await expect(page.locator(".workspace-composer .scope-tag").first()).toHaveAttribute("data-scope-id", "ppt-master");
   await expect(page.locator('.workspace-composer [data-scope-id="ppt-master"]')).toBeVisible();
   await expect(page.locator('.workspace-composer [data-scope-id="guizang-ppt-skill"]')).toBeVisible();
   await expect(page.locator('.workspace-composer [data-scope-id="gorden-ppt-skill"]')).toHaveCount(0);
 
   await page.getByRole("button", { name: "教育", exact: true }).click();
-  await expect(page.locator(".workspace-composer .scope-tag")).toHaveCount(educationGroupScopes.length);
+  await expect(page.locator(".workspace-composer .scope-tag")).toHaveCount(groupSize("education"));
 
   await page.getByRole("button", { name: "科研", exact: true }).click();
-  await expect(page.locator(".workspace-composer .scope-tag")).toHaveCount(researchGroupScopes.length);
+  await expect(page.locator(".workspace-composer .scope-tag")).toHaveCount(groupSize("research"));
   await expect(page.locator('.workspace-composer [data-scope-id="scientific-agent-skills"]')).toBeVisible();
   await expect(page.locator('.workspace-composer [data-scope-id="research.paper-from-results"]')).toContainText("用实验结果写论文");
   await expect(page.locator('.workspace-composer [data-scope-id="text-to-cad"]')).toHaveCount(0);
   await page.getByRole("button", { name: "设计", exact: true }).click();
-  await expect(page.locator(".workspace-composer .scope-tag")).toHaveCount(designGroupScopes.length);
+  await expect(page.locator(".workspace-composer .scope-tag")).toHaveCount(groupSize("design"));
   await expect(page.locator('.workspace-composer [data-scope-id="text-to-cad"]')).toBeVisible();
   await page.getByRole("button", { name: "办公", exact: true }).click();
 
