@@ -53,6 +53,7 @@ import {
   type RestoredRunState
 } from "@/components/operator-thread/history";
 import { RunCompletionSubscriber } from "@/components/operator-thread/run-completion-subscriber";
+import { rememberResearchRun, ResearchRunControls } from "@/components/operator-thread/research-run-controls";
 import {
   AG_UI_EVENT_PART_NAME,
   AG_UI_EVENT_PART_TYPE,
@@ -148,7 +149,14 @@ export function OperatorThread({
   const chat = useChat<OperatorThreadUiMessage>({
     id: taskId,
     messages: chatSeedMessages,
-    transport
+    transport,
+    onData(part) {
+      const event = "data" in part ? part.data : undefined;
+      if (part.type === AG_UI_EVENT_PART_TYPE && isOperatorAgUiEvent(event) &&
+          event.type === EventType.CUSTOM && event.name === "operator.research_control") {
+        rememberResearchRun(taskIdRef.current, event.value);
+      }
+    }
   });
   const runtime = useAISDKRuntime(chat, {
     adapters: {
@@ -307,6 +315,7 @@ export function OperatorThread({
         onScopeChange={handleScopeChange}
         onGroupChange={handleGroupChange}
       />
+      <ResearchRunControls taskId={taskId} active={active} />
       <Composer activeScope={activeScope} onUserSubmit={handleUserSubmit} />
     </ThreadPrimitive.ViewportFooter>
   );
@@ -407,6 +416,9 @@ export function HistoryThreadView({
   return (
     <div className="thread-root history-thread">
       <div className="thread-viewport">
+        <ResearchRunControls taskId={taskId} active={active} onSettled={() => {
+          void fetchHistoryMessages(taskId, localHistoryMode).then(setHistoryMessages).catch(() => undefined);
+        }} />
         {historyMessages.length === 0 && historyLoading ? <div className="thread-loading" aria-hidden="true" /> : null}
 
         {historyMessages.length === 0 && !historyLoading ? <div className="thread-loading" aria-hidden="true" /> : null}
@@ -938,11 +950,13 @@ function Composer({ activeScope, onUserSubmit }: { activeScope?: ScopeItem; onUs
             </ComposerPrimitive.Send>
           </AuiIf>
           <AuiIf condition={(state) => state.thread.isRunning}>
-            <ComposerPrimitive.Cancel asChild>
+            {activeScope?.id === "research.automated-research" || activeScope?.id === "research.amra-proof" ? null : (
+              <ComposerPrimitive.Cancel asChild>
               <button className="send-button" type="button" aria-label="停止任务">
                 <Square size={14} />
               </button>
-            </ComposerPrimitive.Cancel>
+              </ComposerPrimitive.Cancel>
+            )}
           </AuiIf>
         </div>
       </div>

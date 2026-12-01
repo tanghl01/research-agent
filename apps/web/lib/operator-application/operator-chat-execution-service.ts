@@ -1,6 +1,6 @@
 import path from "node:path";
 import { EventType } from "@ag-ui/core";
-import { type ArtifactRecord, readJson } from "@operator/core";
+import { type ArtifactRecord, readJson, readResearchAttempt, updateResearchAttempt } from "@operator/core";
 import type { OperatorConversationMessage as OperatorChatMessage } from "@operator/contracts";
 import { customEvent, type OperatorAgUiEvent, runError } from "../ag-ui";
 import { rewriteRegisteredArtifactLinks, type ServerArtifactRegistration } from "../operator-backend/artifacts";
@@ -49,6 +49,14 @@ export async function runAndPersistOperatorChat(params: {
       taskId: params.taskId,
       onAgentTrace: params.onAgentTrace
     });
+    const researchState = readResearchAttempt(params.runId)?.state;
+    if (researchState === "cancelled") {
+      throw Object.assign(new Error("科研任务已取消。"), { code: "RESEARCH_CANCELLED" });
+    }
+    if (researchState === "skipped") {
+      throw Object.assign(new Error(result.agent.error || "科研任务跳过了报告阶段。"), { code: "RESEARCH_SKIPPED" });
+    }
+    updateResearchAttempt(params.runId, result.status, result.agent.error);
 
     const artifacts = readArtifactManifest(result);
     const assistantTextBeforeArtifactFinalization = summarizeOperatorRuntimeResult(result, {
@@ -128,20 +136,26 @@ export async function runAndPersistOperatorChat(params: {
       assistantText
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (params.serverRun) await params.serverRun.markFailed(error);
+    const state = readResearchAttempt(params.runId)?.state;
+    const cancelled = state === "cancelled";
+    const skipped = state === "skipped";
+    const failure = cancelled ? Object.assign(new Error("科研任务已取消。"), { code: "RESEARCH_CANCELLED" }) :
+      skipped ? Object.assign(new Error(error instanceof Error ? error.message : "科研任务跳过了报告阶段。"), { code: "RESEARCH_SKIPPED" }) : error;
+    const message = failure instanceof Error ? failure.message : String(failure);
+    updateResearchAttempt(params.runId, "failed", message);
+    if (params.serverRun) await params.serverRun.markFailed(failure);
     await appendServerAssistantMessage(
       params.serverPersistence,
-      `任务执行失败。\n\n错误：${message}\n`,
+      cancelled || skipped ? message : `任务执行失败。\n\n错误：${message}\n`,
       {
         runId: params.runId,
         scopeId: params.scopeId ?? null,
-        status: "failed"
+        status: cancelled ? "cancelled" : skipped ? "skipped" : "failed"
       },
       { runId: params.runId, taskId: params.taskId }
     );
     publishOperatorTaskFailureEvent(params.taskId, message, taskEventChannelId(params.serverPersistence));
-    throw error;
+    throw failure;
   }
 }
 

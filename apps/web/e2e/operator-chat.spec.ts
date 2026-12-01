@@ -674,6 +674,47 @@ test("homepage default agent and every enabled scope tag can respond through the
   expect(chatUrls).toHaveLength(submittedScopeCount + 1);
 });
 
+test("can cancel a research run and continue it from the task page", async ({ page }) => {
+  const token = "a".repeat(64);
+  let runId = "first_research_run";
+  let state = "running";
+  await page.route("**/api/operator/research-run", async (route) => {
+    const payload = route.request().postDataJSON();
+    expect(payload.token).toBe(token);
+    if (payload.action === "cancel") state = "cancelled";
+    await route.fulfill({ json: {
+      runId, state, scopeId: "research.automated-research", lastVerified: "planning", canResume: state === "cancelled"
+    } });
+  });
+  await page.route("**/api/operator/chat?**", async (route) => {
+    const resume = route.request().postDataJSON()?.researchResume;
+    if (resume) {
+      expect(resume).toEqual({ runId: "first_research_run", token });
+      runId = "second_research_run";
+      state = "succeeded";
+    }
+    await route.fulfill({
+      headers: {
+        "content-type": "text/event-stream",
+        "x-vercel-ai-ui-message-stream": "v1",
+        "x-operator-research-run": runId
+      },
+      body: uiMessageStream([{
+        type: "data-ag-ui-event", transient: true,
+        data: { type: "CUSTOM", timestamp: Date.now(), name: "operator.research_control", value: { runId, token } }
+      }])
+    });
+  });
+  await page.goto("/");
+  await submitComposer(page, "Check research task controls");
+  const controls = page.getByRole("group", { name: "科研任务控制" });
+  await expect(controls).toContainText("断点 研究计划");
+  await controls.getByRole("button", { name: "取消运行" }).click();
+  await expect(controls).toContainText("已取消");
+  await controls.getByRole("button", { name: "继续运行" }).click();
+  await expect(controls).toContainText("运行完成");
+});
+
 async function submitComposer(page: Page, text: string) {
   const activeThread = page.locator(".thread-frame.active");
   const composer = page.locator(".workspace-composer");

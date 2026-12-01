@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createTool } from "@mastra/core/tools";
-import { artifactFromFile, resolveWorkspace, runCommand, workspacePath, writeText } from "@operator/core";
+import { artifactFromFile, readResearchAttempt, researchOutputRoot, resolveWorkspace, workspacePath, writeText } from "@operator/core";
 import { z } from "zod/v4";
 import { operatorTaskInputSchema, workflowDeliverySchema } from "../../../schemas.js";
 import { resolveResearchPython, resolveResearchRuntime } from "../research-runtime.js";
 import { researchModelSelection } from "../model-selection.js";
+import { runResearchCommand } from "../research-command.js";
 
 export const amraProofWorkflowId = "research.amra-proof";
-const output = "runs/amra-proof/output";
 const reportSchema = z.object({
   status: z.literal("verified"),
   verified_count: z.number().int().positive(),
@@ -27,6 +27,8 @@ export const runAmraProofTool = createTool({
     if (!repo) throw new Error("AMRA 运行时不可用。请在服务器配置 OPERATOR_AMRA_REPO_PATH。");
     const runId = inputData.run_id ?? `wr_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
     const workspace = resolveWorkspace(inputData.workspace, runId);
+    const base = researchOutputRoot(amraProofWorkflowId, readResearchAttempt(runId)?.rootRunId);
+    const output = `${base}/output`;
     const selection = researchModelSelection(inputData, {
       provider: process.env.OPERATOR_AMRA_MODEL_PROVIDER ?? "ollama",
       model: process.env.OPERATOR_AMRA_MODEL,
@@ -40,7 +42,7 @@ export const runAmraProofTool = createTool({
       ollama: "qwen3:8b", local: "local-model", openai: "gpt-5.6-terra", deepseek: "deepseek-flash",
     } as Record<string, string>)[provider];
     if (!model) throw new Error("请选择 AMRA 支持的服务商及模型。");
-    const statementPath = workspacePath(workspace, "runs/amra-proof/input/statement.lean");
+    const statementPath = workspacePath(workspace, `${base}/input/statement.lean`);
     writeText(statementPath, statement + "\n");
     const outPath = workspacePath(workspace, output);
     const seconds = Math.max(5, Math.min(18000, Math.floor(inputData.time_budget_seconds ?? 600)));
@@ -49,7 +51,8 @@ export const runAmraProofTool = createTool({
     const proofArgs = ["-m", "amra.locked_proof", "--statement", statementPath, "--out", outPath,
       "--provider", provider, "--model", model, "--time-budget", String(seconds)];
     if (prelude) proofArgs.push("--prelude", path.resolve(prelude));
-    const result = await runCommand(
+    const result = await runResearchCommand(
+      runId,
       python,
       proofArgs,
       {

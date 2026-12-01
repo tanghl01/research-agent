@@ -219,7 +219,7 @@ export async function createServerAgentRunPersistence(params: {
       const normalized = normalizeRunError(error);
       await store.updateAgentRun({
         agentRunId: record.id,
-        status: "failed",
+        status: normalized.code === "RESEARCH_CANCELLED" ? "cancelled" : normalized.code === "RESEARCH_SKIPPED" ? "skipped" : "failed",
         output: {
           clientRunId: params.runId
         },
@@ -851,7 +851,8 @@ function normalizeRunError(error: unknown): Record<string, unknown> {
   if (error instanceof Error) {
     return {
       message: error.message,
-      code: "OPERATOR_CHAT_ROUTE_ERROR"
+      code: "code" in error && (error.code === "RESEARCH_CANCELLED" || error.code === "RESEARCH_SKIPPED")
+        ? error.code : "OPERATOR_CHAT_ROUTE_ERROR"
     };
   }
   return {

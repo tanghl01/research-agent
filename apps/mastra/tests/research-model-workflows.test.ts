@@ -1,7 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { requireEnabledCapability, runCommand } from "@operator/core";
+import {
+  authorizeResearchAttempt, registerResearchAttempt, requestResearchCancellation, requireEnabledCapability,
+  researchRunStatus, runCommand, updateResearchAttempt
+} from "@operator/core";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   listExecutableScopeSelectionCatalog, listUserScopeSelectionCatalog, requireWorkflowScope
@@ -9,6 +12,7 @@ import {
 import { runAmraProofTool } from "../src/workflows/research/amra-proof/tools.js";
 import { runAutomatedResearchTool } from "../src/workflows/research/automated-research/tools.js";
 import { researchModelSelection } from "../src/workflows/research/model-selection.js";
+import { runResearchCommand } from "../src/workflows/research/research-command.js";
 
 vi.mock("@operator/core", async (original) => ({
   ...await original<typeof import("@operator/core")>(),
@@ -101,6 +105,110 @@ describe("research model routing", () => {
     expect(result.artifacts.some((item) => item.path.endsWith("/projects/research/plan.json"))).toBe(true);
   });
 
+  test("rejects a skipped report and a completed run missing its required report", async () => {
+    const workspace = mkdtempSync(path.join(tmpdir(), "operator-ara-delivery-"));
+    workspaces.push(workspace);
+    const repo = path.join(workspace, "ARA");
+    mkdirSync(path.join(repo, "ara"), { recursive: true });
+    writeFileSync(path.join(repo, "ara", "__main__.py"), "");
+    vi.stubEnv("OPERATOR_ARA_REPO_PATH", repo);
+    const tool = runAutomatedResearchTool as unknown as ProofTool;
+    for (const state of ["partial", "completed"]) {
+      vi.mocked(runCommand).mockImplementationOnce(async (python, args) => {
+        const project = path.join(args[args.indexOf("--output-dir") + 1], "research");
+        mkdirSync(project, { recursive: true });
+        return {
+          command: [python, ...args], stderr: "", exitCode: 0,
+          stdout: JSON.stringify({
+            state, project_root: project, stages: { analysis_report: { status: state === "partial" ? "skipped" : "completed" } }
+          })
+        };
+      });
+      await expect(tool.execute({ topic: "Check a report", workspace })).rejects.toThrow(
+        state === "partial" ? "报告被跳过" : "缺少必需交付文件"
+      );
+    }
+  });
+
+  test("cleans up only this attempt's containers and resumes through its verified checkpoint", async () => {
+    const workspace = mkdtempSync(path.join(tmpdir(), "operator-ara-checkpoint-"));
+    workspaces.push(workspace);
+    vi.stubEnv("OPERATOR_REPO_ROOT", workspace);
+    const repo = path.join(workspace, "ARA");
+    mkdirSync(path.join(repo, "ara"), { recursive: true });
+    writeFileSync(path.join(repo, "ara", "__main__.py"), "");
+    vi.stubEnv("OPERATOR_ARA_REPO_PATH", repo);
+    const first = registerResearchAttempt({
+      runId: "first", scopeId: "research.automated-research", topic: "Audit checkpoints", workspace, taskId: "task-one"
+    });
+    const commands: string[][] = [];
+    vi.mocked(runCommand).mockImplementation(async (python, args, options) => {
+      commands.push([python, ...args]);
+      if (python === "docker") return {
+        command: [python, ...args], stderr: "", exitCode: 0, stdout: args[0] === "ps" ? "aaaaaaaaaaaa\n" : ""
+      };
+      return new Promise((_, reject) => options?.signal?.addEventListener("abort", () => reject(options.signal?.reason)));
+    });
+    const initial = runResearchCommand("first", "python", ["-m", "ara"], {});
+    requestResearchCancellation(authorizeResearchAttempt(first)!);
+    await expect(initial).rejects.toThrow("科研任务已取消");
+    expect(commands.slice(1)).toEqual([
+      ["docker", "ps", "-aq", "--filter", "label=operator.research.run=first"], ["docker", "rm", "-f", "aaaaaaaaaaaa"]
+    ]);
+    expect(researchRunStatus(authorizeResearchAttempt(first)!)).toMatchObject({ state: "cancelled", canResume: true });
+    const project = path.join(workspace, "runs", "automated-research", "first", "projects", "research");
+    const checkpoint = path.join(project, ".ara-runs", "first");
+    mkdirSync(path.join(checkpoint, "stages"), { recursive: true });
+    writeFileSync(path.join(checkpoint, "pipeline_run.json"), "{}");
+    writeFileSync(path.join(checkpoint, "stages", "planning.json"), "{}");
+    expect(researchRunStatus(authorizeResearchAttempt(first)!).lastVerified).toBe("planning");
+    registerResearchAttempt({
+      runId: "second", scopeId: "research.automated-research", topic: "Audit checkpoints", workspace,
+      taskId: "task-one", previousRunId: "first"
+    }, first);
+    expect(researchRunStatus(authorizeResearchAttempt(first)!).canResume).toBe(false);
+    vi.mocked(runCommand).mockImplementationOnce(async (python, args) => {
+      expect(args).toContain("--resume-run");
+      expect(args[args.indexOf("--resume-run") + 1]).toBe("first");
+      expect(args[args.indexOf("--run-id") + 1]).toBe("second");
+      const plan = path.join(project, "plan.json");
+      writeFileSync(plan, "{}");
+      return {
+        command: [python, ...args], stderr: "", exitCode: 0,
+        stdout: JSON.stringify({ state: "completed", project_root: project, stages: { planning: { plan_path: plan } } })
+      };
+    });
+    await expect((runAutomatedResearchTool as unknown as ProofTool).execute({
+      topic: "Audit checkpoints", workspace, plan_only: true, run_id: "second"
+    })).resolves.toMatchObject({ validation: { validated: true } });
+  });
+
+  test("cancellation stops a real child and its subprocess", async () => {
+    const workspace = mkdtempSync(path.join(tmpdir(), "operator-research-process-"));
+    workspaces.push(workspace);
+    const actual = await vi.importActual<typeof import("@operator/core")>("@operator/core");
+    const ready = path.join(workspace, "ready");
+    const leaked = path.join(workspace, "leaked");
+    const child = "setTimeout(() => require('node:fs').writeFileSync(process.argv[1], ''), 1600)";
+    const source = [
+      `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}, process.argv[2]], { stdio: 'ignore' });`,
+      "require('node:fs').writeFileSync(process.argv[1], '');",
+      "setInterval(() => {}, 1000);"
+    ].join("\n");
+    const controller = new AbortController();
+    const result = actual.runCommand(process.execPath, ["-e", source, ready, leaked], {
+      cwd: workspace, signal: controller.signal, timeoutMs: 4000
+    });
+    try {
+      await expect.poll(() => existsSync(ready), { timeout: 1500 }).toBe(true);
+    } finally {
+      controller.abort(new Error("cancelled by test"));
+      await expect(result).rejects.toThrow("cancelled by test");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1700));
+    expect(existsSync(leaked)).toBe(false);
+  }, 8000);
+
   test("registers independently verified Lean artifacts from the AMRA subprocess", async () => {
     const workspace = mkdtempSync(path.join(tmpdir(), "operator-lean-proof-"));
     workspaces.push(workspace);
@@ -128,5 +236,31 @@ describe("research model routing", () => {
     });
     expect(result.validation.validated).toBe(true);
     expect(result.artifacts.some((item) => item.path.endsWith("Verify.lean"))).toBe(true);
+  });
+
+  test("continues AMRA in the original proof state directory", async () => {
+    const workspace = mkdtempSync(path.join(tmpdir(), "operator-amra-checkpoint-"));
+    workspaces.push(workspace);
+    vi.stubEnv("OPERATOR_REPO_ROOT", workspace);
+    const repo = path.join(workspace, "AMRA");
+    mkdirSync(path.join(repo, "src", "amra"), { recursive: true });
+    writeFileSync(path.join(repo, "src", "amra", "locked_proof.py"), "");
+    vi.stubEnv("OPERATOR_AMRA_REPO_PATH", repo);
+    const common = { scopeId: "research.amra-proof", topic: "True", workspace, taskId: "proof-thread" };
+    const first = registerResearchAttempt({ ...common, runId: "proof-first" });
+    updateResearchAttempt(first.runId, "cancelled");
+    const output = path.join(workspace, "runs", "amra-proof", "proof-first", "output");
+    mkdirSync(output, { recursive: true });
+    writeFileSync(path.join(output, "proof_run.json"), '{"goals":{"first":{"status":"verified"}}}');
+    expect(researchRunStatus(authorizeResearchAttempt(first)!)).toMatchObject({ lastVerified: "已验证 1 个证明目标" });
+    registerResearchAttempt({ ...common, runId: "proof-second", previousRunId: first.runId }, first);
+    vi.mocked(runCommand).mockImplementationOnce(async (python, args) => {
+      expect(args[args.indexOf("--out") + 1]).toBe(output);
+      expect(existsSync(path.join(output, "proof_run.json"))).toBe(true);
+      return { command: [python, ...args], stdout: "", stderr: "test checkpoint", exitCode: 1 };
+    });
+    await expect((runAmraProofTool as unknown as ProofTool).execute({
+      topic: "True", workspace, run_id: "proof-second"
+    })).rejects.toThrow("test checkpoint");
   });
 });
