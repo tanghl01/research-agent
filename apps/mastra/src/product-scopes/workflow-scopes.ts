@@ -1,7 +1,7 @@
 import { requireEnabledCapability } from "@operator/core";
 import { listOperatorWorkflowCatalog, type OperatorWorkflowCatalogEntry } from "@operator/contracts";
 import type { OperatorWorkflowScope } from "./types.js";
-import { resolveResearchRuntime } from "../workflows/research/research-runtime.js";
+import { researchEngineForWorkflow, resolveResearchRuntime } from "../workflows/research/research-runtime.js";
 
 const workflowMastraKeys: Record<string, OperatorWorkflowScope["mastraKey"]> = {
   "system.skill2workflow": "skill2WorkflowWorkflow",
@@ -19,13 +19,16 @@ export function listWorkflowScopes(): OperatorWorkflowScope[] {
 
 export function listRuntimeWorkflowScopes(): OperatorWorkflowScope[] {
   return workflowScopes.map((scope) => {
+    const engine = researchEngineForWorkflow(scope.workflowId);
+    if (engine && !resolveResearchRuntime(engine)) {
+      return {
+        ...scope,
+        available: false,
+        unavailableReason: `请在运行算子的机器上安装 auto-agent，将 OPERATOR_RESEARCH_REPO_PATH 指向仓库目录，再执行 pnpm capabilities:sync ${scope.workflowId}。`
+      };
+    }
     try {
       const receipt = requireEnabledCapability(scope.workflowId);
-      const runtime = scope.workflowId === "research.automated-research" ? "ARA" :
-        scope.workflowId === "research.amra-proof" ? "AMRA" : undefined;
-      if (runtime && !resolveResearchRuntime(runtime)) {
-        return { ...scope, available: false, unavailableReason: `${runtime} 未安装。请配置 OPERATOR_RESEARCH_REPO_PATH。` };
-      }
       return {
         ...scope,
         available: true,
@@ -35,7 +38,9 @@ export function listRuntimeWorkflowScopes(): OperatorWorkflowScope[] {
       return {
         ...scope,
         available: false,
-        unavailableReason: error instanceof Error ? error.message : "Workflow capability receipt is unavailable."
+        unavailableReason: engine
+          ? `请在算子目录运行 pnpm capabilities:sync ${scope.workflowId} 完成安装。`
+          : error instanceof Error ? error.message : "Workflow capability receipt is unavailable."
       };
     }
   });

@@ -1,14 +1,18 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runCommand } from "@operator/core";
+import { requireEnabledCapability, runCommand } from "@operator/core";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import {
+  listExecutableScopeSelectionCatalog, listUserScopeSelectionCatalog, requireWorkflowScope
+} from "../src/product-scopes/catalog.js";
 import { runAmraProofTool } from "../src/workflows/research/amra-proof/tools.js";
 import { runAutomatedResearchTool } from "../src/workflows/research/automated-research/tools.js";
 import { researchModelSelection } from "../src/workflows/research/model-selection.js";
 
 vi.mock("@operator/core", async (original) => ({
   ...await original<typeof import("@operator/core")>(),
+  requireEnabledCapability: vi.fn(),
   runCommand: vi.fn(),
 }));
 
@@ -22,13 +26,45 @@ type ProofTool = {
 const workspaces: string[] = [];
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   for (const workspace of workspaces.splice(0)) {
     if (path.dirname(path.resolve(workspace)) === path.resolve(tmpdir())) rmSync(workspace, { recursive: true, force: true });
   }
 });
 
 describe("research model routing", () => {
+  test("shows research workflows before installation and only enables installed runtimes", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "operator-research-catalog-"));
+    workspaces.push(root);
+    vi.stubEnv("OPERATOR_ARA_REPO_PATH", "");
+    vi.stubEnv("OPERATOR_AMRA_REPO_PATH", "");
+    vi.stubEnv("OPERATOR_RESEARCH_REPO_PATH", root);
+    vi.mocked(requireEnabledCapability).mockImplementation(() => { throw new Error("missing receipt"); });
+    const araId = "research.automated-research";
+    const amraId = "research.amra-proof";
+    const getScope = (id: string) => listUserScopeSelectionCatalog().workflows.find((item) => item.id === id);
+
+    for (const id of [araId, amraId]) {
+      expect(getScope(id)).toMatchObject({ available: false, unavailableReason: expect.stringContaining("OPERATOR_RESEARCH_REPO_PATH") });
+      expect(() => requireWorkflowScope(id)).toThrow("OPERATOR_RESEARCH_REPO_PATH");
+    }
+
+    const araPackage = path.join(root, "ARA", "ara");
+    mkdirSync(araPackage, { recursive: true });
+    writeFileSync(path.join(araPackage, "__main__.py"), "");
+    expect(getScope(araId)).toMatchObject({
+      available: false, unavailableReason: expect.stringContaining(`pnpm capabilities:sync ${araId}`)
+    });
+    vi.mocked(requireEnabledCapability).mockReturnValue({ receipt_path: "enabled" } as ReturnType<typeof requireEnabledCapability>);
+    expect(requireWorkflowScope(araId)).toMatchObject({ available: true });
+    expect(getScope(amraId)).toMatchObject({ available: false });
+    expect(listExecutableScopeSelectionCatalog().workflows.map((item) => item.id)).not.toContain(amraId);
+    const amraPackage = path.join(root, "AMRA", "src", "amra");
+    mkdirSync(amraPackage, { recursive: true });
+    writeFileSync(path.join(amraPackage, "locked_proof.py"), "");
+    expect(requireWorkflowScope(amraId)).toMatchObject({ available: true });
+  });
+
   test("routes a chat model declaration without including it in the research topic", () => {
     expect(researchModelSelection(
       { topic: "@model ollama:qwen3:8b\nCompare calibration methods" },

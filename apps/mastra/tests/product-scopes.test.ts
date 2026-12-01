@@ -275,6 +275,8 @@ describe("Operator product scope catalog", () => {
       expect(catalog.agents).toEqual([]);
       expect(catalog.workflows.map((workflow) => workflow.id)).toEqual([
         "industrial.daily-monitoring-report",
+        "research.automated-research",
+        "research.amra-proof",
         "research.paper-from-results"
       ]);
       expect(catalog.tools.map((tool) => tool.id).sort()).toEqual([

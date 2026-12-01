@@ -561,6 +561,7 @@ function ScopeDock({
   onGroupChange: (groupId: string) => void;
 }) {
   const visibleItems = activeGroup?.items ?? [];
+  const unavailableWorkflows = visibleItems.filter((item) => item.kind === "workflow" && item.available === false);
 
   return (
     <section className="composer-scopes" aria-label="执行范围">
@@ -586,12 +587,22 @@ function ScopeDock({
           />
         ))}
       </div>
+      {unavailableWorkflows.length > 0 ? (
+        <details className="scope-installation">
+          <summary>安装方式</summary>
+          <ul>
+            {unavailableWorkflows.map((item) => (
+              <li key={item.id}>{item.displayName}。{item.unavailableReason ?? "请先安装该工作流。"}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </section>
   );
 }
 
 function ScopeTag({ item, active, onClick }: { item: ScopeItem; active: boolean; onClick: () => void }) {
-  const unavailable = item.kind === "skill" && item.available === false;
+  const unavailable = item.available === false;
   return (
     <button
       className={[active ? "scope-tag active" : "scope-tag", unavailable ? "unavailable" : ""].filter(Boolean).join(" ")}

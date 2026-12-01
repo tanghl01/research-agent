@@ -4,6 +4,7 @@ import { agentScopes, getAgentScope, getDefaultMainAgentScope, listRuntimeAgentS
 import { getSkillScope, listRuntimeSkillScopes, listSkillScopes, requireSkillScope } from "./skill-scopes.js";
 import { toolScopes } from "./tool-scopes.js";
 import type { OperatorScope, OperatorScopeSelectionCatalog, OperatorWorkflowScope } from "./types.js";
+import { researchEngineForWorkflow } from "../workflows/research/research-runtime.js";
 import {
   getRuntimeWorkflowScope,
   getWorkflowScope,
@@ -47,7 +48,9 @@ export function listUserScopeSelectionCatalog(): OperatorScopeSelectionCatalog {
   return {
     agents: [],
     skills: listRuntimeSkillScopes().filter((skill) => userSkillIds.has(skill.id)),
-    workflows: listRuntimeWorkflowScopes().filter((workflow) => userWorkflowIds.has(workflow.id) && workflow.available),
+    workflows: listRuntimeWorkflowScopes().filter(
+      (workflow) => userWorkflowIds.has(workflow.id) && (workflow.available || researchEngineForWorkflow(workflow.workflowId))
+    ),
     tools: toolScopes.filter((tool) => userToolIds.has(tool.id))
   };
 }

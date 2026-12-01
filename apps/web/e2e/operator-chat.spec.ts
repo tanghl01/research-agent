@@ -619,6 +619,20 @@ test("homepage default agent and every enabled scope tag can respond through the
   await page.getByRole("button", { name: "科研", exact: true }).click();
   await expect(page.locator(".workspace-composer .scope-tag")).toHaveCount(groupSize("research"));
   await expect(page.locator('.workspace-composer [data-scope-id="scientific-agent-skills"]')).toBeVisible();
+  const researchIds = ["research.automated-research", "research.amra-proof"];
+  const uninstalledResearch = researchIds.filter((id) => catalog.workflows.find((item) => item.id === id)?.available === false);
+  for (const id of researchIds) {
+    const tag = page.locator(`.workspace-composer [data-scope-id="${id}"]`);
+    await expect(tag).toBeVisible();
+    if (uninstalledResearch.includes(id)) {
+      await expect(tag).toBeDisabled();
+      await expect(tag).toContainText("未安装");
+    }
+  }
+  if (uninstalledResearch.length > 0) {
+    await page.getByText("安装方式", { exact: true }).click();
+    await expect(page.locator(".scope-installation")).toContainText("pnpm capabilities:sync");
+  }
   await expect(page.locator('.workspace-composer [data-scope-id="research.paper-from-results"]')).toContainText("用实验结果写论文");
   await expect(page.locator('.workspace-composer [data-scope-id="text-to-cad"]')).toHaveCount(0);
   await page.getByRole("button", { name: "设计", exact: true }).click();
@@ -673,5 +687,5 @@ function uiMessageStream(chunks: unknown[]) {
 }
 
 function isEnabledScope(item: ScopeItem) {
-  return item.kind !== "skill" || item.available !== false;
+  return item.available !== false;
 }

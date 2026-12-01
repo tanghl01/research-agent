@@ -4,6 +4,15 @@ import { repoRoot } from "@operator/core";
 
 type ResearchEngine = "ARA" | "AMRA";
 
+const workflowEngines: Partial<Record<string, ResearchEngine>> = {
+  "research.automated-research": "ARA",
+  "research.amra-proof": "AMRA"
+};
+
+export function researchEngineForWorkflow(workflowId: string): ResearchEngine | undefined {
+  return workflowEngines[workflowId];
+}
+
 export function resolveResearchRuntime(engine: ResearchEngine): string | undefined {
   const explicit = process.env[`OPERATOR_${engine}_REPO_PATH`]?.trim();
   const shared = process.env.OPERATOR_RESEARCH_REPO_PATH?.trim();

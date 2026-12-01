@@ -123,6 +123,23 @@
   color: #b42318;
 }
 
+.scope-installation {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.scope-installation summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.scope-installation ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
 .scope-hint {
   display: inline-flex;
   flex: 0 0 auto;
