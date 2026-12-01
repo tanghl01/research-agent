@@ -18,7 +18,7 @@
 
 ### Codex 基线
 
-见 `runtime-smoke.json`。
+见 [运行测试记录](https://github.com/tanghl01/research-agent/blob/150c5ca38028bc64ed6fb284c3b64156c34dcc15/lab/results/runtime-smoke.json)。
 
 | 任务 | 结果 | 耗时 |
 | --- | --- | ---: |
@@ -29,7 +29,7 @@ Codex 的关键差异不是“模型更聪明”这一点本身，而是 runtime
 
 ### MCP Web/Browser 组件发现
 
-见 `mcp-tool-discovery.json`。
+见 [MCP 工具发现记录](https://github.com/tanghl01/research-agent/blob/150c5ca38028bc64ed6fb284c3b64156c34dcc15/lab/results/mcp-tool-discovery.json)。
 
 | 组件 | 工具数量 | 代表工具 |
 | --- | ---: | --- |
@@ -43,7 +43,7 @@ Codex 的关键差异不是“模型更聪明”这一点本身，而是 runtime
 
 ### 组件实际调用
 
-见 `component-smoke.json`。
+见 [组件测试记录](https://github.com/tanghl01/research-agent/blob/150c5ca38028bc64ed6fb284c3b64156c34dcc15/lab/results/component-smoke.json)。
 
 - `mcp-server-fetch` 成功抓取 `https://example.com`，返回 Markdown。
 - Playwright MCP 成功无头打开 `https://example.com`，返回页面 title、URL 和 snapshot。
@@ -52,7 +52,7 @@ Codex 的关键差异不是“模型更聪明”这一点本身，而是 runtime
 
 ### Runtime CLI Smoke
 
-见 `runtime-smoke.json`。
+见 [运行测试记录](https://github.com/tanghl01/research-agent/blob/150c5ca38028bc64ed6fb284c3b64156c34dcc15/lab/results/runtime-smoke.json)。
 
 | Runtime / 组件 | Smoke 结果 | 备注 |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ Codex 的关键差异不是“模型更聪明”这一点本身，而是 runtime
 
 已下载 Terminal-Bench 到 `lab/vendor/terminal-bench`，当前 commit：`1a6ffa9`。
 
-本轮没有跑完整 Terminal-Bench，因为它需要选择 agent adapter、镜像/环境和较长执行时间。当前先使用 `micro-benchmark-manifest.json` 定义 Operator 自己的快测任务，用 Codex 建立基线。
+本轮先用 Codex 建立快测基线。完整 Terminal-Bench 需要另选 agent adapter 和镜像，并预留更长执行时间。[快测任务清单](https://github.com/tanghl01/research-agent/blob/150c5ca38028bc64ed6fb284c3b64156c34dcc15/lab/results/micro-benchmark-manifest.json)
 
 ## 推荐的 Operator Runtime 设计
 

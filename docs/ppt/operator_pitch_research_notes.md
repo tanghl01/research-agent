@@ -5,10 +5,7 @@
 - YC Seed Deck Guide: 强调短、清晰、按投资人理解顺序展开。用于本 deck 的 Problem -> Solution -> Product -> Why now/Market -> Team/Ask 结构。
 - NextView startup pitch template: 强调 7 分钟讨论型 pitch 应该用少量高信号页面，appendix 后置。因此本 deck 控制在 12 页。
 - Slidebean pitch deck examples: 汇总 Airbnb、Uber、Sequoia、YC、Guy Kawasaki 等参考；用于确认 10 页左右是常见投资/比赛 deck 密度。
-- Public deck downloads analyzed locally:
-  - docs/ppt/research/airbnb-pitch-example.pdf
-  - docs/ppt/research/uber-pitch-deck.pdf
-  - docs/ppt/research/coinbase-seed-pitch-deck.pdf
+- [当时使用的 Airbnb、Uber 和 Coinbase 路演资料](https://github.com/tanghl01/research-agent/tree/150c5ca38028bc64ed6fb284c3b64156c34dcc15/docs/ppt/research)
 
 ## 公开 deck 观察
 

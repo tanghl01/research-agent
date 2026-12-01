@@ -4,3 +4,4 @@ vendor/
 .playwright-mcp/
 *.log
 package-lock.json
+/results/*.json
