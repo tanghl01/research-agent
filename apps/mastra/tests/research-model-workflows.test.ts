@@ -160,7 +160,8 @@ describe("research model routing", () => {
     const checkpoint = path.join(project, ".ara-runs", "first");
     mkdirSync(path.join(checkpoint, "stages"), { recursive: true });
     writeFileSync(path.join(checkpoint, "pipeline_run.json"), "{}");
-    writeFileSync(path.join(checkpoint, "stages", "planning.json"), "{}");
+    writeFileSync(path.join(checkpoint, "stages", "planning.json"), JSON.stringify({ result: { num_tasks: 1 } }));
+    writeFileSync(path.join(checkpoint, "stages", "analysis_report.json"), JSON.stringify({ result: { status: "skipped" } }));
     expect(researchRunStatus(authorizeResearchAttempt(first)!).lastVerified).toBe("planning");
     registerResearchAttempt({
       runId: "second", scopeId: "research.automated-research", topic: "Audit checkpoints", workspace,

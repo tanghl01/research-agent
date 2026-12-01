@@ -135,9 +135,14 @@ export function ResearchRunControls({ taskId, active, onSettled }: {
   };
 
   const name = status.scopeId === "research.amra-proof" ? "AMRA" : "ARA";
+  let label = labels[status.state] ?? status.state;
+  if (name === "ARA" && status.state === "succeeded") {
+    if (status.lastVerified === "planning") label = "研究计划已完成";
+    if (status.lastVerified === "analysis_report") label = "分析报告已生成";
+  }
   return (
     <div className="research-run-controls" role="group" aria-label="科研任务控制">
-      <span role="status">{name} · {labels[status.state] ?? status.state}{status.lastVerified ? ` · 断点 ${labels[status.lastVerified] ?? status.lastVerified}` : ""}</span>
+      <span role="status">{name} · {label}{status.lastVerified && status.state !== "succeeded" ? ` · 断点 ${labels[status.lastVerified] ?? status.lastVerified}` : ""}</span>
       {["queued", "running"].includes(status.state) ? <button type="button" disabled={pending} onClick={cancel}>取消运行</button> : null}
       {status.canResume ? <button type="button" disabled={pending} onClick={resume}>继续运行</button> : null}
       {error || status.error ? <span role="alert">{error || status.error}</span> : null}

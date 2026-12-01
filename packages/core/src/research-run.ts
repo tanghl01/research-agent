@@ -122,7 +122,7 @@ export function requestResearchCancellation(attempt: ResearchAttempt) {
   }
 }
 
-const araStages = ["ideation", "planning", "experiment", "analysis_report"];
+const araStages = ["analysis_report", "experiment", "planning", "ideation"];
 
 export function researchOutputRoot(scope: string, rootRunId?: string) {
   const output = scope === "research.amra-proof" ? "runs/amra-proof" : "runs/automated-research";
@@ -147,7 +147,17 @@ function researchCheckpoint(attempt: ResearchAttempt): string | undefined {
   const runId = findAraCheckpoint(workspace, attempt.runId, attempt.rootRunId);
   if (!runId) return undefined;
   const base = workspacePath(workspace, `${output}/projects/research/.ara-runs/${runId}/stages`);
-  return araStages.filter((stage) => existsSync(path.join(base, stage + ".json"))).at(-1);
+  return araStages.find((stage) => {
+    try {
+      const receipt = JSON.parse(readFileSync(path.join(base, stage + ".json"), "utf8")) as {
+        result?: { status?: string };
+      } | null;
+      return Boolean(receipt?.result && !["skipped", "error"].includes(receipt.result.status ?? ""));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT" || error instanceof SyntaxError) return false;
+      throw error;
+    }
+  });
 }
 
 export function findAraCheckpoint(workspace: string, runId: string | undefined, rootRunId: string): string | undefined {

@@ -712,7 +712,7 @@ test("can cancel a research run and continue it from the task page", async ({ pa
   await controls.getByRole("button", { name: "取消运行" }).click();
   await expect(controls).toContainText("已取消");
   await controls.getByRole("button", { name: "继续运行" }).click();
-  await expect(controls).toContainText("运行完成");
+  await expect(controls).toContainText("研究计划已完成");
 });
 
 async function submitComposer(page: Page, text: string) {
