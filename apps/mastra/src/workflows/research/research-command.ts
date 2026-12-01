@@ -7,8 +7,14 @@ type RunOptions = NonNullable<Parameters<typeof runCommand>[2]>;
 async function removeRunContainers(runId: string, options: RunOptions) {
   const selector = ["ps", "-aq", "--filter", `label=operator.research.run=${runId}`];
   const dockerOptions = { cwd: options.cwd, env: options.env, timeoutMs: 10_000 };
-  const listing = await runCommand("docker", selector, dockerOptions);
-  const ids = listing.stdout.trim().split(/\s+/u).filter(Boolean);
+  let stdout: string;
+  try {
+    ({ stdout } = await runCommand("docker", selector, dockerOptions));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  const ids = stdout.trim().split(/\s+/u).filter(Boolean);
   if (ids.some((id) => !/^[a-f0-9]{12,64}$/u.test(id))) throw new Error("Docker 返回了无效的容器 ID。");
   if (ids.length > 0) {
     const removal = await runCommand("docker", ["rm", "-f", ...ids], { ...dockerOptions, timeoutMs: 15_000, allowNonZero: true });

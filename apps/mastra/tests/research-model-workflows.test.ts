@@ -196,16 +196,24 @@ describe("research model routing", () => {
       "require('node:fs').writeFileSync(process.argv[1], '');",
       "setInterval(() => {}, 1000);"
     ].join("\n");
-    const controller = new AbortController();
-    const result = actual.runCommand(process.execPath, ["-e", source, ready, leaked], {
-      cwd: workspace, signal: controller.signal, timeoutMs: 4000
+    vi.stubEnv("OPERATOR_REPO_ROOT", workspace);
+    const handle = registerResearchAttempt({
+      runId: "native", scopeId: "research.amra-proof", topic: "Native Lean", workspace, taskId: "native-task"
+    });
+    vi.mocked(runCommand).mockImplementation(async (command, args, options) => {
+      if (command === "docker") throw Object.assign(new Error("spawn docker ENOENT"), { code: "ENOENT" });
+      return actual.runCommand(command, args, options);
+    });
+    const result = runResearchCommand("native", process.execPath, ["-e", source, ready, leaked], {
+      cwd: workspace, timeoutMs: 4000
     });
     try {
       await expect.poll(() => existsSync(ready), { timeout: 1500 }).toBe(true);
     } finally {
-      controller.abort(new Error("cancelled by test"));
-      await expect(result).rejects.toThrow("cancelled by test");
+      requestResearchCancellation(authorizeResearchAttempt(handle)!);
+      await expect(result).rejects.toThrow("科研任务已取消");
     }
+    expect(researchRunStatus(authorizeResearchAttempt(handle)!)).toMatchObject({ state: "cancelled", canResume: true });
     await new Promise((resolve) => setTimeout(resolve, 1700));
     expect(existsSync(leaked)).toBe(false);
   }, 8000);
