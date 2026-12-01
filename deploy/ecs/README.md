@@ -67,40 +67,52 @@ ECS host. The current Singapore deployment SSH target is `47.84.225.120`.
   `/api/operator/scopes` response has no unavailable skills. The deploy also
   syncs Operator capability receipts before restarting web and worker services.
 
+## Running the Workflow
+
+Pushes to `main` and pull requests targeting `main` run verification without
+deploying or needing production secrets. Manual runs do the same by default.
+For a release, open **Actions → Verify and Deploy ECS → Run workflow**, select
+`main`, and enable `deploy_to_ecs`. Only enable this option in the repository
+that owns the ECS instance and the Operator services on that instance. Start a
+new workflow run if a previous run's build artifact has expired.
+
 ## GitHub Actions Secrets
 
-Set these on `chainstart/operator`:
+Set the following secrets in the `production` environment of the repository
+that owns the deployment. The preflight reports missing names without showing
+their values.
 
-- `ECS_SSH_HOST`: SSH target; for Singapore use `47.84.225.120`.
-- `ECS_USER`: normally `root`.
+- `ECS_SSH_HOST`: SSH hostname or IP address. `ECS_HOST` is a legacy alias.
+- `ECS_USER`: deployment account with permission to install system services.
 - `ECS_SSH_PRIVATE_KEY`: private key allowed to SSH to the ECS host.
+- `ECS_SSH_KNOWN_HOSTS`: trusted OpenSSH `known_hosts` entry for the deployment
+  target, verified against the host key through the ECS console or another
+  trusted channel. Use `[host]:port` in the entry for a non-default port.
+- `ECS_PUBLIC_URL`: the public HTTP(S) origin, with no path. Verification checks
+  that its `/healthz` reports the commit being deployed. Use the final HTTPS URL
+  when the site redirects HTTP to HTTPS.
+- `OPERATOR_PACKY_IMAGE_API_KEY`: the image API key required by `ppt-master`.
+  The text API key cannot substitute for an image API key.
 
 Optional:
 
-- `ECS_HOST`: legacy alias used when `ECS_SSH_HOST` is not set.
-- `ECS_PUBLIC_URL`: public verification base URL. Use
-  `http://47.84.225.120` before DNS/HTTPS migration and
-  `https://www.suanziai.com` after migration. The workflow defaults to
-  `https://www.suanziai.com`.
 - `OPERATOR_TLS_EMAIL`: optional Let's Encrypt account email for certificate
   expiry and renewal notices. If omitted, certbot registers without email.
 - `ECS_PORT`: defaults to `22`.
-- `ECS_APP_DIR`: defaults to `/opt/operator`.
+- `ECS_APP_DIR`: defaults to `/opt/operator`, the only directory supported by
+  the current systemd units.
 - `OPERATOR_DEPLOYMENT_STAGE`: defaults to `staging` for the current internal
   beta. Use `production` only when production infrastructure such as S3 storage
   is configured.
 - `OPERATOR_AGNES_API_KEY`, `OPERATOR_PACKY_API_KEY`,
   `OPERATOR_PACKY_BASE_URL`, `OPERATOR_PACKY_MODEL`,
   `OPERATOR_PACKY_ANTHROPIC_BASE_URL`, `OPERATOR_PACKY_CLAUDE_MODEL`,
-  `OPERATOR_PACKY_IMAGE_API_KEY`, `OPERATOR_PACKY_IMAGE_BASE_URL`,
+  `OPERATOR_PACKY_IMAGE_BASE_URL`,
   `OPERATOR_PACKY_IMAGE_MODEL`, `OPERATOR_PACKY_IMAGE_QUALITY`,
   `OPERATOR_BRAVE_SEARCH_API_KEY`, `OPERATOR_TAVILY_API_KEY`,
   `OPERATOR_SERPER_API_KEY`, `OPERATOR_BING_SEARCH_API_KEY`, and
   `QINYAN_API_KEY`. When `QINYAN_API_KEY` is absent, the deploy skips the
   Qinyan academic skill collection instead of blocking web/worker deployment.
-  `OPERATOR_PACKY_IMAGE_API_KEY` is required because `ppt-master` is a
-  mandatory production skill; the text Packy API key is not used as an image API
-  fallback because Packy groups can expose different model channels.
 - Account backend and phone registration:
   `DATABASE_URL`, `OPERATOR_SESSION_SECRET`, `ALIYUN_ACCESS_KEY_ID` or
   `OPERATOR_ALIYUN_ACCESS_KEY_ID`, and `ALIYUN_ACCESS_KEY_SECRET` or
