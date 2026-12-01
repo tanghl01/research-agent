@@ -149,6 +149,14 @@ const scopePromptPools: Record<string, string[]> = {
       (topic) => `写《${topic.title}》的学术诚信检查报告：AI 使用声明、引用真实性、数据边界、夸大表述和人工复核项。`
     ]
   ),
+  "research.automated-research": [
+    "比较两种分类置信度校准方法，生成实验结果与分析报告。",
+    "@model ollama:qwen3:8b\n研究检索增强问答的引用准确率。"
+  ],
+  "research.amra-proof": [
+    "∀ n : Nat, 0 + (n + 0) = n",
+    "@model ollama:qwen3:8b\n∀ n : Nat, n + 0 = n"
+  ],
   "research.paper-from-results": buildPromptPool(
     [
       { title: "单细胞转录组亚群分析", focus: "细胞亚群、标记基因、差异表达、富集分析和生物学解释" },

@@ -1,10 +1,13 @@
 import { requireEnabledCapability } from "@operator/core";
 import { listOperatorWorkflowCatalog, type OperatorWorkflowCatalogEntry } from "@operator/contracts";
 import type { OperatorWorkflowScope } from "./types.js";
+import { resolveResearchRuntime } from "../workflows/research/research-runtime.js";
 
 const workflowMastraKeys: Record<string, OperatorWorkflowScope["mastraKey"]> = {
   "system.skill2workflow": "skill2WorkflowWorkflow",
   "industrial.daily-monitoring-report": "industrialDailyReportWorkflow",
+  "research.automated-research": "automatedResearchWorkflow",
+  "research.amra-proof": "amraProofWorkflow",
   "research.paper-from-results": "araPaperFromResultsWorkflow"
 };
 
@@ -18,6 +21,11 @@ export function listRuntimeWorkflowScopes(): OperatorWorkflowScope[] {
   return workflowScopes.map((scope) => {
     try {
       const receipt = requireEnabledCapability(scope.workflowId);
+      const runtime = scope.workflowId === "research.automated-research" ? "ARA" :
+        scope.workflowId === "research.amra-proof" ? "AMRA" : undefined;
+      if (runtime && !resolveResearchRuntime(runtime)) {
+        return { ...scope, available: false, unavailableReason: `${runtime} 未安装。请配置 OPERATOR_RESEARCH_REPO_PATH。` };
+      }
       return {
         ...scope,
         available: true,

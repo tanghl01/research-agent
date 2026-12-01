@@ -12,11 +12,13 @@ export type ScopeGroup = {
 };
 
 const hiddenHomeScopeIds = new Set(["gorden-ppt-skill"]);
-const visibleWorkflowIds = new Set(["industrial.daily-monitoring-report", "research.paper-from-results"]);
+const visibleWorkflowIds = new Set([
+  "industrial.daily-monitoring-report", "research.automated-research", "research.amra-proof", "research.paper-from-results"
+]);
 const groupItemOrder: Record<string, string[]> = {
   office: ["ppt-master", "guizang-ppt-skill"],
   education: ["dianji-assistant"],
-  research: ["scientific-agent-skills", "qinyan-academic-skills", "research.paper-from-results"]
+  research: ["scientific-agent-skills", "qinyan-academic-skills", "research.automated-research", "research.amra-proof", "research.paper-from-results"]
 };
 
 const groupRules: Array<{

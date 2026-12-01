@@ -1,0 +1,42 @@
+{
+  "$schema": "https://operator.local/schemas/operator-capability.v1.json",
+  "apiVersion": "operator.dev/v1",
+  "kind": "workflow",
+  "id": "research.amra-proof",
+  "displayName": "AMRA Lean 证明",
+  "description": "Generate and independently verify a locked Lean proposition.",
+  "source": {
+    "type": "bundled",
+    "provider": "local",
+    "root": "apps/mastra/src/workflows/research/amra-proof"
+  },
+  "adapter": {
+    "type": "mastra-workflow",
+    "entrypoints": { "workflow": "workflow.ts", "tools": "tools.ts" }
+  },
+  "configuration": {
+    "requiredEnv": [],
+    "optionalEnv": [
+      "OPERATOR_RESEARCH_REPO_PATH", "OPERATOR_AMRA_REPO_PATH", "OPERATOR_AMRA_PYTHON",
+      "OPERATOR_AMRA_MODEL_PROVIDER", "OPERATOR_AMRA_MODEL", "OPERATOR_AMRA_PRELUDE", "AMRA_PROOF_IMAGE"
+    ],
+    "providers": []
+  },
+  "validation": {
+    "requiredPaths": ["workflow.ts", "tools.ts"],
+    "capabilityTests": [
+      {
+        "name": "amra-workflow-entrypoints",
+        "type": "golden-example",
+        "source": "operator-golden-example",
+        "command": "node -e \"for (const name of ['workflow.ts','tools.ts']) require('node:fs').accessSync(name)\"",
+        "required": true,
+        "timeoutMs": 10000
+      }
+    ]
+  },
+  "exposure": {
+    "scopes": [{ "id": "research.amra-proof", "surface": "chat", "enabledByDefault": true }],
+    "artifacts": [{ "type": "lean_proof", "formats": ["lean", "json", "md"] }]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://operator.local/schemas/operator-capability.v1.json",
+  "apiVersion": "operator.dev/v1",
+  "kind": "workflow",
+  "id": "research.automated-research",
+  "displayName": "ARA 自动科研",
+  "description": "Run the standalone ARA pipeline and publish its result artifacts.",
+  "source": {
+    "type": "bundled",
+    "provider": "local",
+    "root": "apps/mastra/src/workflows/research/automated-research"
+  },
+  "adapter": {
+    "type": "mastra-workflow",
+    "entrypoints": { "workflow": "workflow.ts", "tools": "tools.ts" }
+  },
+  "configuration": {
+    "requiredEnv": [],
+    "optionalEnv": ["OPERATOR_RESEARCH_REPO_PATH", "OPERATOR_ARA_REPO_PATH", "OPERATOR_ARA_PYTHON",
+      "OPERATOR_ARA_CONFIG", "OPERATOR_ARA_MODEL_PROVIDER", "OPERATOR_ARA_MODEL"],
+    "providers": []
+  },
+  "validation": {
+    "requiredPaths": ["workflow.ts", "tools.ts"],
+    "capabilityTests": [{
+      "name": "ara-workflow-entrypoints",
+      "type": "golden-example",
+      "source": "operator-golden-example",
+      "command": "node -e \"for (const name of ['workflow.ts','tools.ts']) require('node:fs').accessSync(name)\"",
+      "required": true,
+      "timeoutMs": 10000
+    }]
+  },
+  "exposure": {
+    "scopes": [{ "id": "research.automated-research", "surface": "chat", "enabledByDefault": true }],
+    "artifacts": [{ "type": "research_results", "formats": ["json", "md", "tex", "pdf"] }]
+  }
+}

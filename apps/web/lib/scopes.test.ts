@@ -27,7 +27,9 @@ describe("scope groups", () => {
       "operator.knowledge.find_template",
       "operator.knowledge.fill_template"
     ]);
-    expect(idsFor("research")).toEqual(["scientific-agent-skills", "qinyan-academic-skills", "research.paper-from-results"]);
+    expect(idsFor("research")).toEqual([
+      "scientific-agent-skills", "qinyan-academic-skills", "research.automated-research", "research.amra-proof", "research.paper-from-results"
+    ]);
     expect(idsFor("research")).not.toContain("text-to-cad");
     expect(groups.flatMap((group) => group.items).find((item) => item.id === "research.paper-from-results")?.displayName).toBe(
       "用实验结果写论文"

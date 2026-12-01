@@ -223,6 +223,22 @@ export const operatorWorkflowCatalog: OperatorWorkflowCatalogEntry[] = [
     }
   },
   {
+    id: "research.automated-research",
+    workflowId: "research.automated-research",
+    displayName: "ARA 自动科研",
+    description: "运行 ARA，生成研究计划、实验结果与分析报告。",
+    keywords: ["research", "ara", "科研", "实验", "结果分析"],
+    outputContract: { required_output_format: "research", preferred_artifact_path: "runs/automated-research/summary.md" }
+  },
+  {
+    id: "research.amra-proof",
+    workflowId: "research.amra-proof",
+    displayName: "AMRA 形式化证明",
+    description: "搜索给定 Lean 命题的证明并运行独立验收。",
+    keywords: ["research", "amra", "lean", "科研", "形式化证明"],
+    outputContract: { required_output_format: "research", preferred_artifact_path: "runs/amra-proof/output/summary.md" }
+  },
+  {
     id: "research.paper-from-results",
     workflowId: "research.paper-from-results",
     displayName: "用实验结果写论文",
